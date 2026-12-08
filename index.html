@@ -266,7 +266,7 @@ const e=cardEl(c,'Deck',i,false);e.onclick=()=>showInfo(c);r.append(e);const x=d
 ['Hand','Drop','Soul','Order','Call','Bottom'].forEach(z=>{const b=document.createElement('button');b.textContent=z;b.onclick=()=>lookAct(id,z);x.append(b)});r.append(x);w.append(r)})}
 function lookAct(id,z){const i=S.Deck.findIndex(c=>c.id==id);if(i<0)return;let t=z;
 if(z=='Call'){t=['RG1','RG2','RG3','RG4','RG5'].find(k=>!S[k].length);if(!t)return status('No empty rear-guard circle.')}
-const c=S.Deck.splice(i,1)[0];c.r=false;c.p=0;c.fd=false;if(z=='Bottom')S.Deck.unshift(c);else S[t].push(c);
+const c=S.Deck.splice(i,1)[0];c.r=false;c.p=0;c.fd=false;if(PR&&(t=='RG1'||t=='RG2'))c.p=10000;if(z=='Bottom')S.Deck.unshift(c);else S[t].push(c);
 LK=LK.filter(x=>x!=id);lookUI();sync()}
 function lookShow(){const n=LK.map(id=>(S.Deck.find(c=>c.id==id)||{}).n).filter(Boolean);if(n.length)say('Revealed: '+n.join(', '))}
 let ENERGY=0,OPPE=0;
@@ -281,7 +281,7 @@ B('Soul blast',()=>{if(!S.Soul.length)return status('Soul is empty.');S.Drop.pus
 B('Soul charge',()=>{if(!S.Deck.length)return;S.Soul.push(S.Deck.pop());say('Soul charge 1');sync()});return d}
 function pick(z,i){const same=sel&&sel.z==z&&sel.i==i;byId('mView').close();const c=S[z][i];if(same){if(c)showInfo(c);return}sel={z,i};if(c)c.nw=false;render()}
 function draw(){if(S.Deck.length){const c=S.Deck.pop();c.nw=true;S.Hand.push(c);sync()}}
-function endTurn(){if(!turn)return status('Tap Start turn first.');FIELD.forEach(z=>S[z].forEach(c=>{c.p=0;c.cr=0;c.dr=0}));Object.values(S).forEach(a=>a.forEach(c=>c.nw=false));pi=-1;say('Turn '+turn+' ended.');try{if(BOT)botTurn()}catch(e){status('Bot error: '+e.message)}phUI();render()}
+function endTurn(){if(!turn)return status('Tap Start turn first.');PR=false;FIELD.forEach(z=>S[z].forEach(c=>{c.p=0;c.cr=0;c.dr=0}));Object.values(S).forEach(a=>a.forEach(c=>c.nw=false));pi=-1;say('Turn '+turn+' ended.');try{if(BOT)botTurn()}catch(e){status('Bot error: '+e.message)}phUI();render()}
 function front(v){['RG1','RG2','VG'].forEach(z=>S[z].forEach(c=>c.p=(c.p||0)+v))}
 function trig(c,w){const t=c.tr;if(!t)return{p:0,cr:0};const D=w=='me'?S:BOT,O=w=='me'?BOT:S;
 if(t=='draw'&&D.Deck.length){const d=D.Deck.pop();d.nw=w=='me';D.Hand.push(d)}
@@ -289,7 +289,7 @@ if(t=='heal'&&D.Damage.length&&D.Damage.length>=O.Damage.length)D.Drop.push(D.Da
 return{p:10000,cr:t=='critical'?1:0}}
 function personaRide(){const l=S.Ride.filter(c=>!/crest/i.test(c.g||''));const w=byId('vw');w.innerHTML='';byId('vf').style.display='none';byId('vt').textContent='Persona ride: choose a Ride deck card';
 if(!l.length)w.textContent='No cards in your Ride deck.';
-l.forEach(c=>{const e=cardEl(c,'Ride',S.Ride.indexOf(c),true);e.onclick=()=>{if(S.VG.length)S.Soul.push(S.VG.pop());S.VG.push(S.Ride.splice(S.Ride.indexOf(c),1)[0]);front(10000);byId('mView').close();say('Persona ride: '+c.n+'. Front row +10000');sync()};w.append(e)});byId('mView').showModal()}
+l.forEach(c=>{const e=cardEl(c,'Ride',S.Ride.indexOf(c),true);e.onclick=()=>{if(S.VG.length)S.Soul.push(S.VG.pop());S.VG.push(S.Ride.splice(S.Ride.indexOf(c),1)[0]);front(10000);PR=true;byId('mView').close();say('Persona ride: '+c.n+'. Front row +10000');sync()};w.append(e)});byId('mView').showModal()}
 function rideNow(){const v=S.VG[0],g=v?v.gr||0:-1;const nx=S.Ride.filter(c=>(c.gr||0)>g&&!/crest/i.test(c.g||'')).sort((a,b)=>a.gr-b.gr)[0];
 if(!nx)return status('No higher-grade card in your Ride deck.');const w=byId('vw');w.innerHTML='';byId('vf').style.display='none';
 byId('vt').textContent='Ride '+nx.n+': discard any card from hand';if(!S.Hand.length)w.textContent='Your hand is empty.';
@@ -343,7 +343,9 @@ const a=document.createElement('button');a.textContent='Load';a.onclick=()=>{byI
 const x=document.createElement('button');x.textContent='Delete';x.onclick=()=>{delete L[k];try{localStorage.setItem('vglib',JSON.stringify(L))}catch(e){}showLib()};r.append(x);d.append(r)})}
 async function loadShared(){const m=location.hash.match(/^#d=([^&]+)(?:&n=(.*))?/);if(!m)return;
 try{byId('dl').value=await dec(m[1]);byId('dn').value=decodeURIComponent(m[2]||'');showLib();byId('mDeck').showModal();status('Shared deck loaded. Tap Save to my list, or Save & New game.')}catch(e){status('That share link could not be read.')}}
-let AT=null;
+let AT=null,PR=false;
+function mv(from,i,to,atBottom){const c=S[from].splice(i,1)[0];if(!c)return;c.r=false;c.p=0;c.fd=false;if(PR&&(to=='RG1'||to=='RG2'))c.p=10000;
+if(atBottom)S[to].unshift(c);else S[to].push(c);sel=null;sync()}
 function guardBanner(){if(!cur)return;const vp=vgP(S.VG[0]),sh=S.Guard.reduce((a,c)=>a+(c.sh||5000),0),tot=vp+sh;
 banner('Bot '+cur.n+' attacks with '+cur.p+(cur.z=='VG'?' (it will also drive check)':'')+'. STEP 1 GUARD: your Vanguard '+vp+' + shield '+sh+' = '+tot+'. '+(cur.p>=tot?'It gets through unless you guard more.':'Guarded: it fails.')+(cur.z=='VG'?' A drive trigger adds 10000.':''),[['Guard…',guardPick],['Resolve',botRes]])}
 function guardPick(){const w=byId('vw');byId('vf').style.display='none';const go=()=>{w.innerHTML='';const sh=S.Guard.reduce((a,c)=>a+(c.sh||5000),0);byId('vt').textContent='Guard: shield so far '+sh+'. Tap cards to guard with.';
