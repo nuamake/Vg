@@ -41,6 +41,7 @@ textarea{height:200px}
 <div id="bt">
 <button class="p" onclick="endTurn()">End turn</button>
 <button class="p" onclick="personaRide()">Persona ride</button>
+<button class="p" onclick="rideFrom()">Ride from...</button>
 <button onclick="byId('opp').hidden=!byId('opp').hidden">Hide/show opp</button>
 <button class="p" onclick="draw()">Draw</button>
 <button onclick="standDraw()">Stand+Draw</button>
@@ -151,7 +152,7 @@ function cardEl(c,z,i,mine,pub){const d=document.createElement('div');
 const hide=c.fd&&!mine;d.className='c'+(c.fd?' fd':'')+(c.r?' r':'')+(sel&&sel.z==z&&sel.i==i&&mine?' sel':'');
 d.textContent=hide?'?':c.n+(c.g&&!c.fd?'\n':'');
 if(!hide&&c.g){const s=document.createElement('div');s.style.opacity='.6';s.textContent=c.g;d.append(s)}
-if(mine&&c.nw)d.classList.add('nw');const bt=mine&&c.nw?'NEW':(c.cr||c.dr)?('C'+(1+(c.cr||0))+(c.dr?' D+'+c.dr:'')):'';
+if(mine&&c.nw)d.classList.add('nw');const bt=mine&&c.nw?'NEW':(c.cr||c.dr)?('C'+(1+(c.cr||0))+(c.dr?' D'+(c.dr>0?'+':'')+c.dr:'')):'';
 if(bt&&!hide){const nb=document.createElement('i');nb.textContent=bt;nb.style.cssText='position:absolute;left:1px;top:1px;background:'+(c.nw?'#35d07f':'#ffb347')+';color:#000;font-size:7px;padding:0 2px;border-radius:3px;font-style:normal;z-index:1';d.append(nb)}
 const pic=hide?null:(c.img||PIC[c.n]);if(pic){d.classList.add('im');d.style.background='url("'+pic+'") center/cover';d.title=c.n}
 if(c.p){const b=document.createElement('b');b.textContent=(c.p>0?'+':'')+c.p/1000+'k';d.append(b)}
@@ -177,7 +178,7 @@ const a=byId('act');a.innerHTML='';
 if(sel&&S[sel.z]&&S[sel.z][sel.i]){a.classList.add('on');const c=S[sel.z][sel.i];
 const B=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;a.append(b)};
 B(c.r?'Stand':'Rest',()=>{c.r=!c.r;sync()});B('Flip',()=>{c.fd=!c.fd;sync()});
-B('+5k',()=>{c.p=(c.p||0)+5000;sync()});B('-5k',()=>{c.p=(c.p||0)-5000;sync()});B('Clear pwr',()=>{c.p=0;sync()});B('Crit +1',()=>{c.cr=(c.cr||0)+1;sync()});B('Drive +1',()=>{c.dr=(c.dr||0)+1;sync()});
+B('+5k',()=>{c.p=(c.p||0)+5000;sync()});B('-5k',()=>{c.p=(c.p||0)-5000;sync()});B('Clear pwr',()=>{c.p=0;sync()});B('Crit +1',()=>{c.cr=(c.cr||0)+1;sync()});B('Drive +1',()=>{c.dr=(c.dr||0)+1;sync()});B('Crit -1',()=>{c.cr=Math.max(0,(c.cr||0)-1);sync()});B('Drive -1',()=>{c.dr=Math.max(-3,(c.dr||0)-1);sync()});
 const z=sel.z,i=sel.i;B('To hand',()=>mv(z,i,'Hand'));B('To drop',()=>mv(z,i,'Drop'));
 B('Deck top',()=>mv(z,i,'Deck'));B('Deck bottom',()=>mv(z,i,'Deck',true));B('To soul',()=>mv(z,i,'Soul'));
 if(BOT&&['VG','RG1','RG2'].includes(sel.z))B('Attack bot',()=>atkBot(sel.z,sel.i));B('Set picture',()=>{picFor=c.n;byId('pf').click()});B('Info',()=>showInfo(c));B('Edit note',()=>{const t=prompt('Note / counters',c.g||'');if(t!==null){c.g=t;sync()}});B('Cancel',()=>{sel=null;render()})}else a.classList.remove('on')}
@@ -344,6 +345,15 @@ const x=document.createElement('button');x.textContent='Delete';x.onclick=()=>{d
 async function loadShared(){const m=location.hash.match(/^#d=([^&]+)(?:&n=(.*))?/);if(!m)return;
 try{byId('dl').value=await dec(m[1]);byId('dn').value=decodeURIComponent(m[2]||'');showLib();byId('mDeck').showModal();status('Shared deck loaded. Tap Save to my list, or Save & New game.')}catch(e){status('That share link could not be read.')}}
 let AT=null,PR=false;
+let RFZ='Soul',RFP=false;
+function rideFrom(z){if(z)RFZ=z;const w=byId('vw');byId('vf').style.display='none';w.innerHTML='';
+byId('vt').textContent='Ride over your Vanguard from '+lb(RFZ)+(RFP?' (persona ride)':'');
+const bar=document.createElement('div');bar.style.cssText='width:100%;display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px';
+['Hand','Ride','Soul','Drop','Bind','Deck','G'].forEach(k=>{const b=document.createElement('button');b.textContent=lb(k);if(k==RFZ)b.className='p';b.onclick=()=>rideFrom(k);bar.append(b)});
+const pb=document.createElement('button');pb.textContent='Persona: '+(RFP?'ON':'OFF');pb.onclick=()=>{RFP=!RFP;rideFrom()};bar.append(pb);w.append(bar);
+S[RFZ].map((c,i)=>[c,i]).reverse().forEach(([c,i])=>{const e=cardEl(c,RFZ,i,true);e.onclick=()=>{const x=S[RFZ].splice(i,1)[0];x.fd=false;x.r=false;if(S.VG.length)S.Soul.push(S.VG.pop());S.VG.push(x);if(RFP){front(10000);PR=true}byId('mView').close();say('Rode '+x.n+' from '+lb(RFZ)+(RFP?' (persona ride, front row +10000)':''));sync()};w.append(e)});
+if(!S[RFZ].length)w.append(Object.assign(document.createElement('div'),{textContent:'That zone is empty.'}));
+if(!byId('mView').open)byId('mView').showModal()}
 function mv(from,i,to,atBottom){const c=S[from].splice(i,1)[0];if(!c)return;c.r=false;c.p=0;c.fd=false;if(PR&&(to=='RG1'||to=='RG2'))c.p=10000;
 if(atBottom)S[to].unshift(c);else S[to].push(c);sel=null;sync()}
 function guardBanner(){if(!cur)return;const vp=vgP(S.VG[0]),sh=S.Guard.reduce((a,c)=>a+(c.sh||5000),0),tot=vp+sh;
