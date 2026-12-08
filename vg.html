@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vanguard Tabletop</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#10131c;--pn:#1a1f2e;--bd:#2d3550;--tx:#e8ecf5;--mu:#8b95b3;--ac:#5b8cff;--cd:#f4f1e6;--ct:#1b1b1b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px system-ui,sans-serif;padding-bottom:90px}
+#bar{position:sticky;top:0;z-index:5;background:var(--pn);border-bottom:1px solid var(--bd);padding:6px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+button{background:#273050;color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;font-size:12px}
+button.p{background:var(--ac);border-color:var(--ac)}
+#st{color:var(--mu);font-size:11px;width:100%}
+.side{padding:6px;border-bottom:2px solid var(--bd)}
+.side.opp{opacity:.9;transform-origin:center}
+.side h3{margin:2px 0 6px;font-size:12px;color:var(--mu)}
+.field{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;max-width:330px;margin:0 auto 6px}
+.misc{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:5px}
+.zone{background:var(--pn);border:1px dashed var(--bd);border-radius:8px;min-height:92px;padding:3px;position:relative}
+.zone.hot{border-color:var(--ac);background:#1d2644}
+.zone .l{font-size:9px;color:var(--mu);text-transform:uppercase;display:flex;justify-content:space-between}
+.cs{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}
+.c{width:48px;height:66px;background:var(--cd);color:var(--ct);border-radius:5px;font-size:8.5px;line-height:1.1;padding:3px;overflow:hidden;position:relative;border:2px solid transparent;word-break:break-word}
+.c.fd{background:repeating-linear-gradient(45deg,#3b2a66,#3b2a66 4px,#2a1d4a 4px,#2a1d4a 8px);color:#bba8ff}
+.c.r{transform:rotate(90deg);margin:8px 9px}
+.c.sel{border-color:#ff9d2e;box-shadow:0 0 0 2px #ff9d2e88}
+.c b{position:absolute;right:2px;bottom:1px;color:#c0182b;font-size:9px}
+.hand{display:flex;gap:4px;overflow-x:auto;padding:6px 0}
+.hand .c{flex:none;width:58px;height:80px;font-size:10px}
+#act{position:fixed;bottom:0;left:0;right:0;background:var(--pn);border-top:1px solid var(--bd);padding:8px;display:none;gap:5px;flex-wrap:wrap;z-index:6;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+#act.on{display:flex}
+dialog{background:var(--pn);color:var(--tx);border:1px solid var(--bd);border-radius:12px;width:min(94vw,520px);max-height:85vh}
+dialog::backdrop{background:#000a}
+textarea,input{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px;font:12px monospace}
+textarea{height:200px}
+.vw{display:flex;flex-wrap:wrap;gap:4px;max-height:55vh;overflow:auto}
+</style></head><body>
+<div id="bar">
+<button class="p" onclick="draw()">Draw</button>
+<button onclick="standDraw()">Stand+Draw</button>
+<button onclick="drive()">Drive</button>
+<button onclick="dmg()">Damage chk</button>
+<button onclick="shuf()">Shuffle</button>
+<button onclick="standAll()">Stand all</button>
+<button onclick="byId('mDeck').showModal()">Deck</button>
+<button onclick="byId('mNet').showModal()">Play online</button>
+<button onclick="startGame()">New game</button>
+<div id="st">Offline. Load a deck, then tap New game.</div>
+</div>
+<div id="opp"></div><div id="me"></div>
+<div id="act"></div>
+
+<dialog id="mDeck"><h3>Decklist</h3>
+<p style="color:var(--mu);font-size:11px;margin:0 0 6px">Paste an exported list: <code>4 Name</code>, <code>4x Name</code>, <code>Name x4</code>, <code>Name,4</code> or tab-separated all work. Set codes like <code>(D-BT01/001)</code> are kept as a note.<br>Section headers such as <code>Ride Deck</code>, <code>G Zone</code>, <code>Main Deck</code> switch zones, or prefix a line with <code>G:</code> / <code>R:</code>.</p>
+<textarea id="dl" placeholder="R: 1 Starter Vanguard | G0&#10;R: 1 Grade 1 | G1&#10;4 Perfect Raise Trigger | Crit&#10;G: 2 Stride Unit | G3"></textarea>
+<div style="margin-top:8px;display:flex;gap:6px"><button class="p" onclick="saveDeck()">Save &amp; New game</button><button onclick="byId('mDeck').close()">Close</button></div></dialog>
+
+<dialog id="mNet"><h3>Play online (no server)</h3>
+<button class="p" onclick="host()">Host a room</button>
+<p id="code" style="font-size:22px;letter-spacing:3px;margin:8px 0"></p>
+<input id="jc" placeholder="Friend's room code" style="font-family:system-ui">
+<div style="margin-top:8px;display:flex;gap:6px"><button onclick="join()">Join</button><button onclick="byId('mNet').close()">Close</button></div></dialog>
+
+<dialog id="mView"><h3 id="vt"></h3><div class="vw" id="vw"></div><div style="margin-top:8px"><button onclick="byId('mView').close()">Close</button></div></dialog>
+
+<script>
+const byId=i=>document.getElementById(i);
+const FIELD=['RG1','VG','RG2','RG3','RG4','RG5'];
+const MISC=['Deck','Hand','Ride','G','Drop','Damage','Soul','Order','Trig','Guard','Bind'];
+const LBL={RG1:'Rear',RG2:'Rear',RG3:'Rear',RG4:'Rear',RG5:'Rear',VG:'Vanguard',Trig:'Trigger',Guard:'Guardian',Ride:'Ride deck',G:'G zone',Drop:'Drop',Damage:'Damage',Soul:'Soul',Order:'Order',Bind:'Bind',Deck:'Deck',Hand:'Hand'};
+const PILE=['Deck','Drop','Soul','Bind','Ride'];
+let uid=0,S=blank(),OPP=null,sel=null,conn=null,peer=null;
+function blank(){const s={};[...FIELD,...MISC].forEach(z=>s[z]=[]);return s}
+function ld(){try{return localStorage.getItem('vgdeck')||''}catch(e){return ''}}
+function sv(t){try{localStorage.setItem('vgdeck',t)}catch(e){}}
+function parse(t){const out={Deck:[],Ride:[],G:[]};
+let cur='Deck';
+t.split('\n').forEach(raw=>{let l=raw.trim().replace(/\t+/g,' ');if(!l||/^(qty|quantity)\b/i.test(l))return;let z=cur;
+let h=l.match(/^(?:[-#*=\s]*)(ride\s*deck|g\s*zone|g\s*units?|extra\s*deck|main\s*deck|deck)\b[^\d]*(?:\(?\d+\)?)?\s*:?\s*$/i);
+if(h){const k=h[1].toLowerCase();cur=k.startsWith('ride')?'Ride':(k[0]=='g'||k[0]=='e')?'G':'Deck';return}
+let m=l.match(/^([GR]):\s*(.*)$/i);if(m){z=m[1].toUpperCase()=='G'?'G':'Ride';l=m[2]}
+let note='';const p=l.indexOf('|');if(p>=0){note=l.slice(p+1).trim();l=l.slice(0,p).trim()}
+const sc=l.match(/\s*[\(\[]([^)\]]*)[\)\]]\s*$/);if(sc){if(!note)note=sc[1];l=l.slice(0,sc.index).trim()}
+let n=1,name=l;
+if(m=l.match(/^(\d+)\s*[x×]?\s*(.+)$/i)){n=+m[1];name=m[2]}
+else if(m=l.match(/^(.+?)\s*[x×]\s*(\d+)$/i)){name=m[1];n=+m[2]}
+else if(m=l.match(/^(.+?)\s*[,;]\s*(\d+)$/)){name=m[1];n=+m[2]}
+name=name.replace(/^["']|["']$/g,'').trim();if(!name)return;
+for(let i=0;i<n;i++)out[z].push({id:++uid,n:name,g:note})});return out}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}
+function startGame(){const t=byId('dl').value||ld();if(!t.trim()){byId('mDeck').showModal();return}
+const d=parse(t);S=blank();S.Deck=d.Deck;S.Ride=d.Ride;S.G=d.G;shuffle(S.Deck);
+for(let i=0;i<5&&S.Deck.length;i++)S.Hand.push(S.Deck.pop());sel=null;status('Game started. Hand drawn: 5. Mulligan by moving cards to Deck, then Shuffle.');sync()}
+function saveDeck(){sv(byId('dl').value);byId('mDeck').close();startGame()}
+function status(t){byId('st').textContent=t}
+function mv(from,i,to,atBottom){const c=S[from].splice(i,1)[0];if(!c)return;c.r=false;c.p=0;c.fd=false;
+if(atBottom)S[to].unshift(c);else S[to].push(c);sel=null;sync()}
+function draw(){if(S.Deck.length){S.Hand.push(S.Deck.pop());sync()}}
+function standAll(){FIELD.forEach(z=>S[z].forEach(c=>c.r=false));sync()}
+function standDraw(){standAll();draw()}
+function drive(){if(S.Deck.length){S.Trig.push(S.Deck.pop());sync()}}
+function dmg(){if(S.Deck.length){S.Damage.push(S.Deck.pop());sync();if(S.Damage.length>=6)status('6 damage: that is a loss in standard rules.')}}
+function shuf(){shuffle(S.Deck);sync()}
+function pick(z,i){const same=sel&&sel.z==z&&sel.i==i;sel=same?null:{z,i};byId('mView').close();render()}
+function zoneTap(z){if(sel){const f=sel.z;if(f==z){sel=null;render();return}mv(f,sel.i,z)}else if(PILE.includes(z)||z=='G'||z=='Order'){openView(z)}}
+function openView(z){byId('vt').textContent=LBL[z]+' ('+S[z].length+')';const w=byId('vw');w.innerHTML='';
+[...S[z]].map((c,i)=>[c,i]).reverse().forEach(([c,i])=>w.append(cardEl(c,z,i,true)));byId('mView').showModal()}
+function cardEl(c,z,i,mine,pub){const d=document.createElement('div');
+const hide=c.fd&&!mine;d.className='c'+(c.fd?' fd':'')+(c.r?' r':'')+(sel&&sel.z==z&&sel.i==i&&mine?' sel':'');
+d.textContent=hide?'?':c.n+(c.g&&!c.fd?'\n':'');
+if(!hide&&c.g){const s=document.createElement('div');s.style.opacity='.6';s.textContent=c.g;d.append(s)}
+if(c.p){const b=document.createElement('b');b.textContent=(c.p>0?'+':'')+c.p/1000+'k';d.append(b)}
+if(mine)d.onclick=e=>{e.stopPropagation();pick(z,i)};return d}
+function zoneEl(st,z,mine){const zn=document.createElement('div');zn.className='zone';
+const cs=st[z]||[];const l=document.createElement('div');l.className='l';l.innerHTML='<span>'+LBL[z]+'</span><span>'+cs.length+'</span>';zn.append(l);
+const w=document.createElement('div');w.className='cs';
+if(z=='Deck'||z=='Ride'&&!mine){const b=document.createElement('div');b.className='c fd';b.textContent=cs.length?'':'';if(cs.length)w.append(b)}
+else if(PILE.includes(z)&&cs.length){const i=cs.length-1;w.append(cardEl(cs[i],z,i,mine))}
+else cs.forEach((c,i)=>w.append(cardEl(c,z,i,mine)));
+zn.append(w);if(mine){zn.onclick=()=>zoneTap(z);if(sel)zn.classList.add('hot')}return zn}
+function side(st,mine,title){const s=document.createElement('div');s.className='side'+(mine?'':' opp');
+s.innerHTML='<h3>'+title+'</h3>';const f=document.createElement('div');f.className='field';
+FIELD.forEach(z=>f.append(zoneEl(st,z,mine)));s.append(f);
+const m=document.createElement('div');m.className='misc';
+MISC.filter(z=>z!='Hand').forEach(z=>m.append(zoneEl(st,z,mine)));s.append(m);
+if(mine){const h=document.createElement('div');h.className='hand';h.onclick=()=>{if(sel)zoneTap('Hand')};
+S.Hand.forEach((c,i)=>h.append(cardEl(c,'Hand',i,true)));if(!S.Hand.length)h.textContent='Hand is empty';s.append(h)}
+else{const n=st.Hand?st.Hand.length:0;const q=document.createElement('div');q.style.color='var(--mu)';q.textContent='Hand: '+n+'  Deck: '+(st.Deck?st.Deck.length:0);s.append(q)}return s}
+function render(){const o=byId('opp'),m=byId('me');o.innerHTML='';m.innerHTML='';
+if(OPP)o.append(side(OPP,false,'Opponent'));m.append(side(S,true,'You'));
+const a=byId('act');a.innerHTML='';
+if(sel&&S[sel.z]&&S[sel.z][sel.i]){a.classList.add('on');const c=S[sel.z][sel.i];
+const B=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;a.append(b)};
+B(c.r?'Stand':'Rest',()=>{c.r=!c.r;sync()});B('Flip',()=>{c.fd=!c.fd;sync()});
+B('+5k',()=>{c.p=(c.p||0)+5000;sync()});B('-5k',()=>{c.p=(c.p||0)-5000;sync()});B('Clear pwr',()=>{c.p=0;sync()});
+const z=sel.z,i=sel.i;B('To hand',()=>mv(z,i,'Hand'));B('To drop',()=>mv(z,i,'Drop'));
+B('Deck top',()=>mv(z,i,'Deck'));B('Deck bottom',()=>mv(z,i,'Deck',true));B('To soul',()=>mv(z,i,'Soul'));
+B('Cancel',()=>{sel=null;render()})}else a.classList.remove('on')}
+function pub(){const p={};for(const z in S){p[z]=(z=='Hand'||z=='Deck')?S[z].map(()=>({n:'?',fd:true})):S[z].map(c=>c.fd?{n:'?',fd:true,r:c.r}:c)}return p}
+function send(){if(conn&&conn.open)conn.send({s:pub()})}
+function sync(){render();send()}
+function setup(c){conn=c;c.on('open',()=>{status('Connected! Your board syncs live.');byId('mNet').close();send()});
+c.on('data',d=>{if(d.s){OPP=d.s;render()}});c.on('close',()=>{status('Opponent disconnected.');conn=null});
+c.on('error',e=>status('Connection error: '+e.type))}
+function mk(){if(peer)peer.destroy();const id='vgd'+Math.random().toString(36).slice(2,7);
+if(typeof Peer==='undefined'){status('PeerJS failed to load (offline?).');return null}return id}
+function host(){const id=mk();if(!id)return;peer=new Peer(id);
+peer.on('open',()=>{byId('code').textContent=id.slice(3).toUpperCase();status('Room open. Share the code.')});
+peer.on('connection',setup);peer.on('error',e=>status('Network error: '+e.type))}
+function join(){const code=byId('jc').value.trim().toLowerCase();if(!code)return;const id=mk();if(!id)return;peer=new Peer(id);
+peer.on('open',()=>{status('Connecting...');setup(peer.connect('vgd'+code,{reliable:true}))});peer.on('error',e=>status('Network error: '+e.type))}
+byId('dl').value=ld();render();
+</script></body></html>
