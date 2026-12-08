@@ -23,7 +23,7 @@ button.p{background:var(--ac);border-color:var(--ac)}
 .c{width:48px;height:66px;background:var(--cd);color:var(--ct);border-radius:5px;font-size:8.5px;line-height:1.1;padding:3px;overflow:hidden;position:relative;border:2px solid transparent;word-break:break-word}
 .c.fd{background:repeating-linear-gradient(45deg,#3b2a66,#3b2a66 4px,#2a1d4a 4px,#2a1d4a 8px);color:#bba8ff}
 .c.r{transform:rotate(90deg);margin:8px 9px}
-.z-Crest .c{width:72px;height:50px}.side.opp .z-Crest .c{width:54px;height:38px}.c.nw{border-color:#35d07f}.c.im{color:transparent}.c.sel{border-color:#ff9d2e;box-shadow:0 0 0 2px #ff9d2e88}
+.z-Crest .c{width:72px;height:50px}.side.opp .z-Crest .c{width:54px;height:38px}.big .c{width:72px;height:100px;font-size:11px;padding:4px}#mGuard{width:min(96vw,560px)}.cap{text-align:center;font-size:12px;font-weight:700}.c.nw{border-color:#35d07f}.c.im{color:transparent}.c.sel{border-color:#ff9d2e;box-shadow:0 0 0 2px #ff9d2e88}
 .c b{position:absolute;right:2px;bottom:1px;color:#c0182b;font-size:9px}
 .hand{display:flex;gap:4px;overflow-x:auto;padding:6px 0}
 .hand .c{flex:none;width:58px;height:80px;font-size:10px}
@@ -93,6 +93,8 @@ textarea{height:200px}
 <p style="color:var(--mu);font-size:11px;margin:6px 0">Only you see these. Pick where each card goes. Cards you leave stay on top in the same order.</p>
 <div class="vw" id="lw" style="display:block"></div>
 <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button onclick="shuf();say('Shuffled deck');lookUI()">Shuffle deck</button><button onclick="lookShow()">Show opponent</button><button onclick="byId('mLook').close()">Done</button></div></dialog>
+<dialog id="mGuard"><div id="gh"></div><div style="color:var(--mu);margin:8px 0 2px">Guarding with (tap to take back):</div><div class="big" id="gg" style="display:flex;gap:8px;flex-wrap:wrap;min-height:30px"></div><div style="color:var(--mu);margin:8px 0 2px">Your hand (tap to guard):</div><div class="big" id="gx" style="display:flex;gap:8px;flex-wrap:wrap;max-height:34vh;overflow:auto"></div><div style="margin-top:10px;display:flex;gap:8px"><button class="p" style="flex:1;font-size:16px;padding:12px" onclick="botRes()">Resolve</button><button onclick="byId('mGuard').close()">Hide</button></div></dialog>
+<dialog id="mTrig"><h3 id="tt"></h3><div id="tb"></div></dialog>
 <dialog id="mBot"><h3>Play vs bot</h3>
 <p style="color:var(--mu);font-size:11px;margin:0 0 6px">The bot plays a simple turn: stand, draw, ride, call, attack. Leave empty for a built-in deck, or paste a bot decklist. Cards need notes like <code>| G3 13000 S10000</code> (grade, power, shield) so the bot can use them.</p>
 <textarea id="bd" style="height:120px" placeholder="Empty = built-in practice deck"></textarea>
@@ -345,6 +347,25 @@ const x=document.createElement('button');x.textContent='Delete';x.onclick=()=>{d
 async function loadShared(){const m=location.hash.match(/^#d=([^&]+)(?:&n=(.*))?/);if(!m)return;
 try{byId('dl').value=await dec(m[1]);byId('dn').value=decodeURIComponent(m[2]||'');showLib();byId('mDeck').showModal();status('Shared deck loaded. Tap Save to my list, or Save & New game.')}catch(e){status('That share link could not be read.')}}
 let AT=null,PR=false;
+function askTrig(d,att,label){return new Promise(res=>{const m=byId('mTrig'),b=byId('tb');let pt=att,ct=att;const crit=d.tr=='critical';
+const U=['VG','RG1','RG2','RG3','RG4','RG5'].filter(k=>S[k].length);m.oncancel=e=>e.preventDefault();
+byId('tt').textContent=(label||'Drive check')+': '+d.n+' ['+d.tr+']';
+const go=()=>{b.innerHTML='';
+const sec=(t,cur,set)=>{const h=document.createElement('div');h.textContent=t;h.style.cssText='color:var(--mu);margin:8px 0 3px';b.append(h);const r=document.createElement('div');r.style.cssText='display:flex;gap:4px;flex-wrap:wrap';
+U.forEach(k=>{const x=document.createElement('button');x.textContent=(k=='VG'?'Vanguard':'Rear '+k.slice(2))+': '+S[k][0].n.slice(0,16);if(k==cur)x.className='p';x.onclick=()=>{set(k);go()};r.append(x)});b.append(r)};
+sec('+10000 power goes to:',pt,k=>pt=k);if(crit)sec('+1 critical goes to:',ct,k=>ct=k);
+const r=document.createElement('div');r.style.cssText='display:flex;gap:6px;margin-top:10px;flex-wrap:wrap';
+const a1=document.createElement('button');a1.textContent='Everything to the attacker';a1.onclick=()=>{pt=ct=att;go()};r.append(a1);
+const ok=document.createElement('button');ok.className='p';ok.textContent='Confirm';ok.onclick=()=>{m.close();res({pt,ct})};r.append(ok);b.append(r)};
+go();m.showModal()})}
+function giveTrig(d,pt,ct,A){const o=trig(d,'me');const t=S[pt][0];if(t)t.p=(t.p||0)+o.p;if(pt==A.z)A.p+=o.p;
+if(o.cr){if(ct==A.z)A.cr+=o.cr;else if(S[ct][0])S[ct][0].cr=(S[ct][0].cr||0)+o.cr}}
+async function atkDrive(){const A=AT;if(A.busy)return;A.busy=true;let m='STEP 2 DRIVE CHECK: ';
+for(let k=0;k<A.n&&S.Deck.length;k++){const d=S.Deck.pop();d.nw=true;S.Trig.push(d);render();
+if(!d.tr){m+=d.n+' [no trigger]. ';continue}
+if(d.tr=='front'){trig(d,'me');['RG1','RG2','VG'].forEach(q=>S[q].forEach(u=>u.p=(u.p||0)+10000));if(['RG1','RG2','VG'].includes(A.z))A.p+=10000;m+=d.n+' [front, +10000 to front row]. ';continue}
+const r=await askTrig(d,A.z);giveTrig(d,r.pt,r.ct,A);m+=d.n+' ['+d.tr+': power to '+S[r.pt][0].n+(d.tr=='critical'?', crit to '+S[r.ct][0].n:'')+']. '}
+m+='Power now '+A.p+' vs bot '+(A.bp+A.sh)+'.';A.t+=m;A.busy=false;render();banner(m,[['Next: Damage check',atkDmg]])}
 let RFZ='Soul',RFP=false;
 function rideFrom(z){if(z)RFZ=z;const w=byId('vw');byId('vf').style.display='none';w.innerHTML='';
 byId('vt').textContent='Ride over your Vanguard from '+lb(RFZ)+(RFP?' (persona ride)':'');
@@ -354,7 +375,8 @@ const pb=document.createElement('button');pb.textContent='Persona: '+(RFP?'ON':'
 S[RFZ].map((c,i)=>[c,i]).reverse().forEach(([c,i])=>{const e=cardEl(c,RFZ,i,true);e.onclick=()=>{const x=S[RFZ].splice(i,1)[0];x.fd=false;x.r=false;if(S.VG.length)S.Soul.push(S.VG.pop());S.VG.push(x);if(RFP){front(10000);PR=true}byId('mView').close();say('Rode '+x.n+' from '+lb(RFZ)+(RFP?' (persona ride, front row +10000)':''));sync()};w.append(e)});
 if(!S[RFZ].length)w.append(Object.assign(document.createElement('div'),{textContent:'That zone is empty.'}));
 if(!byId('mView').open)byId('mView').showModal()}
-function mv(from,i,to,atBottom){const c=S[from].splice(i,1)[0];if(!c)return;c.r=false;c.p=0;c.fd=false;if(PR&&(to=='RG1'||to=='RG2'))c.p=10000;
+function mv(from,i,to,atBottom){const c=S[from].splice(i,1)[0];if(!c)return;c.r=false;c.p=0;c.fd=false;if(/^RG\d$/.test(to)&&from!=to&&S[to].length){const k=S[to].splice(0);k.forEach(o=>{o.r=false;o.p=0;o.cr=0;o.dr=0;S.Drop.push(o)});say('Replaced '+k.map(o=>o.n).join(', ')+' (sent to Drop)')}
+if(PR&&(to=='RG1'||to=='RG2'))c.p=10000;
 if(atBottom)S[to].unshift(c);else S[to].push(c);sel=null;sync()}
 function guardBanner(){if(!cur)return;const vp=vgP(S.VG[0]),sh=S.Guard.reduce((a,c)=>a+(c.sh||5000),0),tot=vp+sh;
 banner('Bot '+cur.n+' attacks with '+cur.p+(cur.z=='VG'?' (it will also drive check)':'')+'. STEP 1 GUARD: your Vanguard '+vp+' + shield '+sh+' = '+tot+'. '+(cur.p>=tot?'It gets through unless you guard more.':'Guarded: it fails.')+(cur.z=='VG'?' A drive trigger adds 10000.':''),[['Guard…',guardPick],['Resolve',botRes]])}
@@ -363,11 +385,11 @@ S.Hand.forEach((c,i)=>{const e=cardEl(c,'Hand',i,true);e.onclick=()=>{S.Guard.pu
 function nextAtk(){const B=BOT;if(!atkQ.length){B.Trig.splice(0).forEach(c=>B.Drop.push(c));hideB();cur=null;say('Bot turn over. Tap Start turn.');pi=-1;phUI();render();return}
 cur=atkQ.shift();B[cur.z][0].r=true;render();
 if(cur.z!='VG'&&cur.p<vgP(S.VG[0])){say('Bot '+cur.n+' attacks with '+cur.p+': too low to hit your Vanguard.');cur=null;nextAtk();return}
-guardBanner()}
-function botRes(){if(!cur)return;if(byId('mView').open)byId('mView').close();const B=BOT,sh=S.Guard.reduce((a,c)=>a+(c.sh||5000),0);let p=cur.p,cr=1,m='1) GUARD: your shield +'+sh+'. ';
+guardBanner();guardModal()}
+async function botRes(){if(!cur||cur.busy)return;cur.busy=true;if(byId('mView').open)byId('mView').close();if(byId('mGuard').open)byId('mGuard').close();const B=BOT,sh=S.Guard.reduce((a,c)=>a+(c.sh||5000),0);let p=cur.p,cr=1,m='1) GUARD: your shield +'+sh+'. ';
 if(cur.z=='VG'&&B.Deck.length){const d=B.Deck.pop();B.Trig.push(d);const o=trig(d,'bot');p+=o.p;cr+=o.cr;m+='2) BOT DRIVE CHECK: '+d.n+(d.tr?' ['+d.tr+', +'+o.p+' power]':' [no trigger]')+'. '}
 const need=vgP(S.VG[0])+sh;
-if(p>=need){m+='3) HIT: '+p+' vs your '+need+'. ';for(let k=0;k<cr&&S.Deck.length;k++){const d=S.Deck.pop();d.nw=true;S.Damage.push(d);const o=trig(d,'me');m+='YOUR DAMAGE CHECK: '+d.n+(d.tr?' ['+d.tr+', Vanguard +'+o.p+']':' [no trigger]')+'. ';if(o.p&&S.VG[0])S.VG[0].p=(S.VG[0].p||0)+o.p}
+if(p>=need){m+='3) HIT: '+p+' vs your '+need+'. ';for(let k=0;k<cr&&S.Deck.length;k++){const d=S.Deck.pop();d.nw=true;S.Damage.push(d);render();if(!d.tr){m+='YOUR DAMAGE CHECK: '+d.n+' [no trigger]. ';continue}if(d.tr=='front'){trig(d,'me');front(10000);m+='YOUR DAMAGE CHECK: '+d.n+' [front, +10000 to front row]. ';continue}const q=await askTrig(d,'VG','Damage check');giveTrig(d,q.pt,q.ct,{z:'',p:0,cr:0});m+='YOUR DAMAGE CHECK: '+d.n+' ['+d.tr+': power to '+S[q.pt][0].n+(d.tr=='critical'?', crit to '+S[q.ct][0].n:'')+']. '}
 if(S.Damage.length>=6)m+='You have 6 damage: you lose.'}else m+='3) GUARDED: '+p+' vs your '+need+', the attack fails.';
 S.Guard.splice(0).forEach(c=>{c.r=false;c.p=0;S.Drop.push(c)});say(m);sync();banner(m,[['Next',()=>{hideB();nextAtk()}]])}
 function atkBot(z,i){const B=BOT,c=S[z][i];if(!c||c.r)return status('Unit is resting or missing.');
@@ -378,13 +400,43 @@ B.Hand.sort((a,b)=>(b.sh||5000)-(a.sh||5000));
 while(bp+AT.sh<=p+n*10000&&B.Hand.length&&AT.gc<3){const x=B.Hand.shift();AT.sh+=x.sh||5000;B.Guard.push(x);AT.gc++}
 const m='STEP 1 GUARD: bot guards with '+AT.gc+' card(s), +'+AT.sh+' shield. Your '+p+' vs bot '+(bp+AT.sh)+' ('+(p>=bp+AT.sh?'gets through so far':'guarded so far')+'). ';
 AT.t+=m;render();banner('Your '+c.n+' attacks with '+p+'. '+m,[[n?'Next: DRIVE CHECK ('+n+')':'Next: Damage check',n?atkDrive:atkDmg]])}
-function atkDrive(){const A=AT;let m='STEP 2 DRIVE CHECK: ';
-for(let k=0;k<A.n&&S.Deck.length;k++){const d=S.Deck.pop();d.nw=true;S.Trig.push(d);const o=trig(d,'me');A.p+=o.p;A.cr+=o.cr;
-if(d.tr=='front')['RG1','RG2','VG'].filter(q=>q!=A.z).forEach(q=>S[q].forEach(u=>u.p=(u.p||0)+10000));m+=d.n+(d.tr?' ['+d.tr+', +'+o.p+']':' [no trigger]')+'. '}
-m+='Power now '+A.p+' vs bot '+(A.bp+A.sh)+'.';A.t+=m;render();banner(m,[['Next: Damage check',atkDmg]])}
 function atkDmg(){const A=AT,B=BOT;let m='STEP 3 RESULT: ';
 if(A.p>=A.bp+A.sh){m+='HIT! '+A.p+' vs '+(A.bp+A.sh)+'. Bot damage check x'+A.cr+': ';for(let k=0;k<A.cr&&B.Deck.length;k++){const d=B.Deck.pop();B.Damage.push(d);m+=d.n+(d.tr?' ['+d.tr+']':'')+'. ';if(d.tr=='draw'&&B.Deck.length)B.Hand.push(B.Deck.pop())}
 if(B.Damage.length>=6)m+='Bot has 6 damage: YOU WIN!'}else m+='GUARDED. '+A.p+' vs '+(A.bp+A.sh)+', the attack fails.';
 B.Guard.splice(0).forEach(x=>B.Drop.push(x));S.Trig.splice(0).forEach(x=>{x.nw=true;S.Hand.push(x)});say(A.t+m);sync();banner(m,[['Done',hideB]])}
+function atkDrive(){const A=AT;A.k=0;A.dm='STEP 2 DRIVE CHECK: ';drvNext()}
+function drvNext(){const A=AT;
+if(A.k>=A.n||!S.Deck.length){A.dm+='Power now '+A.p+' vs bot '+(A.bp+A.sh)+'.';A.t+=A.dm;render();banner(A.dm,[['Next: Damage check',atkDmg]]);return}
+const d=S.Deck.pop();A.k++;d.nw=true;S.Trig.push(d);const t=d.tr;A.dm+='['+A.k+'/'+A.n+'] '+d.n+(t?' ['+t+']':' [no trigger]')+'. ';
+if(!t){render();drvNext();return}
+trig(d,'me');
+if(t=='front'){['RG1','RG2','VG'].forEach(q=>S[q].forEach(u=>u.p=(u.p||0)+10000));A.p+=10000;A.dm+='Front row +10000. ';render();drvNext();return}
+render();trigPick(d,A)}
+function trigPick(d,A){const crit=d.tr=='critical';let pw=A.pw||null,cr=A.cr2||null;const w=byId('vw');byId('vf').style.display='none';
+banner('Drive check: '+d.n+' ['+d.tr+']. Choose where the power'+(crit?' and critical go.':' goes.'),[['Choose targets',()=>trigPick(d,A)]]);
+const nm=z=>S[z][0].n;
+const go=()=>{w.innerHTML='';byId('vt').textContent='Trigger: '+d.n+' ['+d.tr+']';
+const i=document.createElement('div');i.style.cssText='width:100%;margin-bottom:6px';i.textContent='Power +10000 → '+(pw?nm(pw):'(choose)')+(crit?'   |   Critical +1 → '+(cr?nm(cr):'(choose)'):'');w.append(i);
+['VG','RG1','RG2','RG3','RG4','RG5'].forEach(z=>{const c=S[z][0];if(!c)return;const r=document.createElement('div');r.style.cssText='display:flex;gap:5px;align-items:center;width:100%;border-bottom:1px solid var(--bd);padding:3px 0';
+const e=cardEl(c,z,0,true);e.onclick=()=>showInfo(c);r.append(e);
+const B=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;r.append(b)};
+B('Power',()=>{pw=z;go()});if(crit){B('Crit',()=>{cr=z;go()});B('Both',()=>{pw=cr=z;go()})}w.append(r)});
+const ok=document.createElement('button');ok.className='p';ok.textContent='Confirm';ok.style.marginTop='8px';
+ok.onclick=()=>{if(!pw||(crit&&!cr))return status('Choose a target first.');
+const u=S[pw][0];u.p=(u.p||0)+10000;if(pw==A.z)A.p+=10000;
+if(crit){const v=S[cr][0];v.cr=(v.cr||0)+1;if(cr==A.z)A.cr+=1}
+A.dm+='Power → '+nm(pw)+(crit?', Critical → '+nm(cr):'')+'. ';byId('mView').close();render();drvNext()};w.append(ok)};
+go();if(!byId('mView').open)byId('mView').showModal()}
+function guardModal(){const m=byId('mGuard');renderGuard();if(!m.open)m.showModal()}
+function guardPick(){guardModal()}
+function renderGuard(){if(!cur)return;const vp=vgP(S.VG[0]),sh=S.Guard.reduce((a,c)=>a+(c.sh||5000),0),tot=vp+sh,hit=cur.p>=tot;const h=byId('gh');h.innerHTML='';
+const L=(t,st)=>{const d=document.createElement('div');d.textContent=t;d.style.cssText=st;h.append(d)};
+L('Bot '+cur.n+' attacks with '+cur.p,'font-size:20px;font-weight:700');
+L('Your Vanguard '+vp+' + guard '+sh+' = '+tot,'font-size:17px;margin-top:4px');
+L(hit?'WILL HIT: you need '+(cur.p-tot+1)+' more shield':'GUARDED: safe by '+(tot-cur.p),'font-size:18px;font-weight:700;margin-top:6px;padding:8px;border-radius:8px;background:'+(hit?'#7a1c1c':'#1c6b3a'));
+if(cur.z=='VG')L('Its drive check can still add +10000 per trigger.','color:var(--mu);font-size:12px;margin-top:4px');
+const mk=(box,arr,fn)=>{box.innerHTML='';arr.forEach((c,i)=>{const w=document.createElement('div');const e=cardEl(c,'Hand',i,false);e.onclick=()=>fn(i);w.append(e);const q=document.createElement('div');q.className='cap';q.textContent='+'+((c.sh||5000)/1000)+'k';w.append(q);box.append(w)});if(!arr.length)box.textContent='None'};
+mk(byId('gg'),S.Guard,i=>{S.Hand.push(S.Guard.splice(i,1)[0]);render();renderGuard();guardBanner()});
+mk(byId('gx'),S.Hand,i=>{S.Guard.push(S.Hand.splice(i,1)[0]);render();renderGuard();guardBanner()})}
 byId('dl').value=ld();showLib();loadShared();phUI();render();layout();
 </script></body></html>
