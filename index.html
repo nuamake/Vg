@@ -69,7 +69,9 @@ textarea{height:200px}
 <dialog id="mDeck"><h3>Decklist</h3>
 <p style="color:var(--mu);font-size:11px;margin:0 0 6px">Paste an exported list: <code>4 Name</code>, <code>4x Name</code>, <code>Name x4</code>, <code>Name,4</code> or tab-separated all work. Set codes like <code>(D-BT01/001)</code> are kept as a note.<br>Section headers such as <code>Ride Deck</code>, <code>G Zone</code>, <code>Main Deck</code> switch zones, or prefix a line with <code>G:</code> / <code>R:</code>.<br>Ability text: <code>4 Name | G3 13000 | [A] effect text</code>. Works with English or Japanese. Tap any face-up card, yours or your opponent's, to read it.</p>
 <textarea id="dl" placeholder="R: 1 Starter Vanguard | G0&#10;R: 1 Grade 1 | G1&#10;4 Perfect Raise Trigger | Crit&#10;G: 2 Stride Unit | G3"></textarea>
-<div style="margin-top:8px;display:flex;gap:6px"><button class="p" onclick="saveDeck()">Save &amp; New game</button><button onclick="byId('mDeck').close()">Close</button></div></dialog>
+<input id="dn" placeholder="Deck name (to save in your list)" style="margin-top:8px;font-family:system-ui">
+<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="p" onclick="saveDeck()">Save &amp; New game</button><button onclick="saveLib()">Save to my list</button><button onclick="shareDeck()">Share link</button><button onclick="byId('mDeck').close()">Close</button></div>
+<div id="dlist" style="margin-top:10px"></div></dialog>
 
 <dialog id="mNet"><h3>Play online (no server)</h3>
 <button class="p" onclick="host()">Host a room</button>
@@ -323,5 +325,23 @@ const need=vgP(S.VG[0])+sh;
 if(p>=need){m+='3) Hit ('+p+' vs '+need+'). ';for(let k=0;k<cr&&S.Deck.length;k++){const d=S.Deck.pop();d.nw=true;S.Damage.push(d);const o=trig(d,'me');m+='Damage check: '+d.n+(d.tr?' ('+d.tr+', Vanguard +'+o.p+')':'')+'. ';if(o.p&&S.VG[0])S.VG[0].p=(S.VG[0].p||0)+o.p}
 if(S.Damage.length>=6)m+='You have 6 damage: you lose.'}else m+='3) Blocked ('+p+' vs '+need+'). ';
 S.Guard.splice(0).forEach(c=>{c.r=false;c.p=0;S.Drop.push(c)});say(m);sync();banner(m,[['Next',()=>{hideB();nextAtk()}]])}
-byId('dl').value=ld();phUI();render();layout();
+const b64=u=>{let t='';u.forEach(x=>t+=String.fromCharCode(x));return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';return Uint8Array.from(atob(t),c=>c.charCodeAt(0))};
+async function enc(t){const b=new TextEncoder().encode(t);if(typeof CompressionStream=='undefined')return 'p'+b64(b);
+return 'z'+b64(new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()))}
+async function dec(t){const b=unb64(t.slice(1));if(t[0]=='p')return new TextDecoder().decode(b);
+return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()}
+async function shareDeck(){const t=byId('dl').value.trim();if(!t)return status('Paste a decklist first.');
+const u=location.href.split('#')[0]+'#d='+await enc(t)+'&n='+encodeURIComponent(byId('dn').value.trim());
+try{await navigator.clipboard.writeText(u);status('Share link copied. Send it to anyone; opening it loads this deck.')}catch(e){prompt('Copy this link and send it:',u)}}
+function lib(){try{return JSON.parse(localStorage.getItem('vglib')||'{}')}catch(e){return {}}}
+function saveLib(){const t=byId('dl').value.trim();if(!t)return;const L=lib();const n=byId('dn').value.trim()||'Deck '+(Object.keys(L).length+1);L[n]=t;
+try{localStorage.setItem('vglib',JSON.stringify(L))}catch(e){status('Could not save (storage full).')}byId('dn').value=n;sv(t);showLib()}
+function showLib(){const d=byId('dlist'),L=lib();d.innerHTML='';const ks=Object.keys(L);if(ks.length)d.append(Object.assign(document.createElement('div'),{textContent:'My decks',style:'color:var(--mu);font-size:11px;margin-bottom:4px'}));
+ks.forEach(k=>{const r=document.createElement('div');r.style.cssText='display:flex;gap:5px;align-items:center;margin-bottom:4px';const n=document.createElement('span');n.textContent=k;n.style.flex='1';r.append(n);
+const a=document.createElement('button');a.textContent='Load';a.onclick=()=>{byId('dl').value=L[k];byId('dn').value=k};r.append(a);
+const x=document.createElement('button');x.textContent='Delete';x.onclick=()=>{delete L[k];try{localStorage.setItem('vglib',JSON.stringify(L))}catch(e){}showLib()};r.append(x);d.append(r)})}
+async function loadShared(){const m=location.hash.match(/^#d=([^&]+)(?:&n=(.*))?/);if(!m)return;
+try{byId('dl').value=await dec(m[1]);byId('dn').value=decodeURIComponent(m[2]||'');showLib();byId('mDeck').showModal();status('Shared deck loaded. Tap Save to my list, or Save & New game.')}catch(e){status('That share link could not be read.')}}
+byId('dl').value=ld();showLib();loadShared();phUI();render();layout();
 </script></body></html>
