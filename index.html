@@ -97,9 +97,9 @@ textarea{height:200px}
 <script>
 const byId=i=>document.getElementById(i);
 const FIELD=['RG1','VG','RG2','RG3','RG4','RG5'];
-const MISC=['Deck','Hand','Ride','G','Drop','Damage','Soul','Order','Trig','Guard','Bind','Gift','Reveal'];
-const LBL={RG1:'Rear',RG2:'Rear',RG3:'Rear',RG4:'Rear',RG5:'Rear',VG:'Vanguard',Trig:'Trigger',Guard:'Guardian',Ride:'Ride deck',G:'G zone',Drop:'Drop',Damage:'Damage',Soul:'Soul',Order:'Order',Bind:'Bind',Deck:'Deck',Hand:'Hand',Gift:'Gift markers',Reveal:'Reveal'};
-const LBLJ={RG1:'リアガード',RG2:'リアガード',RG3:'リアガード',RG4:'リアガード',RG5:'リアガード',VG:'ヴァンガード',Trig:'トリガー',Guard:'ガーディアン',Ride:'ライドデッキ',G:'Gゾーン',Drop:'ドロップ',Damage:'ダメージ',Soul:'ソウル',Order:'オーダー',Bind:'バインド',Deck:'デッキ',Hand:'手札',Gift:'ギフトマーカー',Reveal:'公開'};
+const MISC=['Deck','Hand','Ride','G','Drop','Damage','Soul','Order','Trig','Guard','Bind','Gift','Reveal','Crest'];
+const LBL={RG1:'Rear',RG2:'Rear',RG3:'Rear',RG4:'Rear',RG5:'Rear',VG:'Vanguard',Trig:'Trigger',Guard:'Guardian',Ride:'Ride deck',G:'G zone',Drop:'Drop',Damage:'Damage',Soul:'Soul',Order:'Order',Bind:'Bind',Deck:'Deck',Hand:'Hand',Gift:'Gift markers',Reveal:'Reveal',Crest:'Crest'};
+const LBLJ={RG1:'リアガード',RG2:'リアガード',RG3:'リアガード',RG4:'リアガード',RG5:'リアガード',VG:'ヴァンガード',Trig:'トリガー',Guard:'ガーディアン',Ride:'ライドデッキ',G:'Gゾーン',Drop:'ドロップ',Damage:'ダメージ',Soul:'ソウル',Order:'オーダー',Bind:'バインド',Deck:'デッキ',Hand:'手札',Gift:'ギフトマーカー',Reveal:'公開',Crest:'クレスト'};
 let JP=false;const lb=z=>(JP?LBLJ:LBL)[z];
 const logs=[];
 const PILE=['Deck','Drop','Soul','Bind','Ride'];
@@ -126,6 +126,7 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random
 function startGame(){const t=byId('dl').value||ld();if(!t.trim()){byId('mDeck').showModal();return}
 const d=parse(t);S=blank();S.Deck=d.Deck;S.Ride=d.Ride;S.G=d.G;shuffle(S.Deck);
 for(let i=0;i<5&&S.Deck.length;i++)S.Hand.push(S.Deck.pop());const sv0=S.Ride.filter(c=>!/crest/i.test(c.g||'')).sort((a,b)=>(a.gr||0)-(b.gr||0))[0];if(sv0){S.VG.push(S.Ride.splice(S.Ride.indexOf(sv0),1)[0])}
+S.Ride.filter(c=>/crest/i.test(c.g||'')).forEach(c=>{S.Ride.splice(S.Ride.indexOf(c),1);S.Crest.push(c)});ENERGY=0;
 pi=-1;turn=0;first=null;phUI();sel=null;status('Game started. Starting Vanguard placed, 5 cards drawn. Mulligan by moving cards to Deck, then Shuffle. Then tap Start turn.');sync()}
 function saveDeck(){sv(byId('dl').value);byId('mDeck').close();startGame()}
 function status(t){byId('st').textContent=t}
@@ -162,9 +163,9 @@ s.innerHTML='<h3>'+title+'</h3>';const f=document.createElement('div');f.classNa
 FIELD.forEach(z=>f.append(zoneEl(st,z,mine)));s.append(f);
 const m=document.createElement('div');m.className='misc';
 MISC.filter(z=>z!='Hand').forEach(z=>m.append(zoneEl(st,z,mine)));s.append(m);
-if(mine){const h=document.createElement('div');h.className='hand';h.onclick=()=>{if(sel)zoneTap('Hand')};
+if(mine){s.append(resEl());const h=document.createElement('div');h.className='hand';h.onclick=()=>{if(sel)zoneTap('Hand')};
 S.Hand.forEach((c,i)=>h.append(cardEl(c,'Hand',i,true)));if(!S.Hand.length)h.textContent='Hand is empty';s.append(h)}
-else{const n=st.Hand?st.Hand.length:0;const q=document.createElement('div');q.style.color='var(--mu)';q.textContent='Hand: '+n+'  Deck: '+(st.Deck?st.Deck.length:0);s.append(q)}return s}
+else{const n=st.Hand?st.Hand.length:0;const q=document.createElement('div');q.style.color='var(--mu)';q.textContent='Hand: '+n+'  Deck: '+(st.Deck?st.Deck.length:0)+'  Energy: '+OPPE+'  Damage: '+(st.Damage?st.Damage.length:0);s.append(q)}return s}
 function render(){const o=byId('opp'),m=byId('me');o.innerHTML='';m.innerHTML='';
 if(OPP)o.append(side(OPP,false,'Opponent'));m.append(side(S,true,'You'));
 const a=byId('act');a.innerHTML='';
@@ -176,10 +177,10 @@ const z=sel.z,i=sel.i;B('To hand',()=>mv(z,i,'Hand'));B('To drop',()=>mv(z,i,'Dr
 B('Deck top',()=>mv(z,i,'Deck'));B('Deck bottom',()=>mv(z,i,'Deck',true));B('To soul',()=>mv(z,i,'Soul'));
 if(BOT&&['VG','RG1','RG2'].includes(sel.z))B('Attack bot',()=>atkBot(sel.z,sel.i));B('Set picture',()=>{picFor=c.n;byId('pf').click()});B('Info',()=>showInfo(c));B('Edit note',()=>{const t=prompt('Note / counters',c.g||'');if(t!==null){c.g=t;sync()}});B('Cancel',()=>{sel=null;render()})}else a.classList.remove('on')}
 function pub(){const p={};for(const z in S){p[z]=(z=='Hand'||z=='Deck')?S[z].map(()=>({n:'?',fd:true})):S[z].map(c=>c.fd?{n:'?',fd:true,r:c.r}:c)}return p}
-function send(){if(conn&&conn.open)conn.send({s:pub()})}
+function send(){if(conn&&conn.open)conn.send({s:pub(),e:ENERGY})}
 function sync(){render();send()}
 function setup(c){conn=c;c.on('open',()=>{status('Connected! Your board syncs live.');byId('mNet').close();send()});
-c.on('data',d=>{if(d.s){OPP=d.s;render()}if(d.m){logs.push('Opp: '+d.m);status('Opp: '+d.m)}});c.on('close',()=>{status('Opponent disconnected.');conn=null});
+c.on('data',d=>{if(d.e!=null)OPPE=d.e;if(d.s){OPP=d.s;render()}if(d.m){logs.push('Opp: '+d.m);status('Opp: '+d.m)}});c.on('close',()=>{status('Opponent disconnected.');conn=null});
 c.on('error',e=>status('Connection error: '+e.type))}
 function mk(){if(peer)peer.destroy();const id='vgd'+Math.random().toString(36).slice(2,7);
 if(typeof Peer==='undefined'){status('PeerJS failed to load (offline?).');return null}return id}
@@ -263,5 +264,15 @@ if(z=='Call'){t=['RG1','RG2','RG3','RG4','RG5'].find(k=>!S[k].length);if(!t)retu
 const c=S.Deck.splice(i,1)[0];c.r=false;c.p=0;c.fd=false;if(z=='Bottom')S.Deck.unshift(c);else S[t].push(c);
 LK=LK.filter(x=>x!=id);lookUI();sync()}
 function lookShow(){const n=LK.map(id=>(S.Deck.find(c=>c.id==id)||{}).n).filter(Boolean);if(n.length)say('Revealed: '+n.join(', '))}
+let ENERGY=0,OPPE=0;
+function resEl(){const d=document.createElement('div');d.style.cssText='display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:6px 0';
+const l=document.createElement('div');l.style.cssText='color:var(--mu);width:100%';l.textContent='Energy '+ENERGY+'/10  ·  Damage '+S.Damage.length+' ('+S.Damage.filter(c=>c.fd).length+' face down)';d.append(l);
+const B=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;d.append(b)};
+B('Energy +1',()=>{ENERGY=Math.min(10,ENERGY+1);say('Energy charge: '+ENERGY);sync()});
+B('Energy -1',()=>{ENERGY=Math.max(0,ENERGY-1);say('Energy blast: '+ENERGY);sync()});
+B('Counter blast',()=>{const c=[...S.Damage].reverse().find(x=>!x.fd);if(!c)return status('No face-up damage to counter blast.');c.fd=true;say('Counter blast 1');sync()});
+B('Counter charge',()=>{const c=[...S.Damage].reverse().find(x=>x.fd);if(!c)return status('No face-down damage to counter charge.');c.fd=false;say('Counter charge 1');sync()});
+B('Soul blast',()=>{if(!S.Soul.length)return status('Soul is empty.');S.Drop.push(S.Soul.pop());say('Soul blast 1');sync()});
+B('Soul charge',()=>{if(!S.Deck.length)return;S.Soul.push(S.Deck.pop());say('Soul charge 1');sync()});return d}
 byId('dl').value=ld();phUI();render();layout();
 </script></body></html>
