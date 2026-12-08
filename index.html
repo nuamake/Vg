@@ -23,7 +23,7 @@ button.p{background:var(--ac);border-color:var(--ac)}
 .c{width:48px;height:66px;background:var(--cd);color:var(--ct);border-radius:5px;font-size:8.5px;line-height:1.1;padding:3px;overflow:hidden;position:relative;border:2px solid transparent;word-break:break-word}
 .c.fd{background:repeating-linear-gradient(45deg,#3b2a66,#3b2a66 4px,#2a1d4a 4px,#2a1d4a 8px);color:#bba8ff}
 .c.r{transform:rotate(90deg);margin:8px 9px}
-.c.im{color:transparent}.c.sel{border-color:#ff9d2e;box-shadow:0 0 0 2px #ff9d2e88}
+.c.nw{border-color:#35d07f}.c.im{color:transparent}.c.sel{border-color:#ff9d2e;box-shadow:0 0 0 2px #ff9d2e88}
 .c b{position:absolute;right:2px;bottom:1px;color:#c0182b;font-size:9px}
 .hand{display:flex;gap:4px;overflow-x:auto;padding:6px 0}
 .hand .c{flex:none;width:58px;height:80px;font-size:10px}
@@ -40,6 +40,7 @@ textarea{height:200px}
 <div id="ph" style="width:100%;background:#1d2644;border-radius:8px;padding:6px 8px"><b id="pn">Not started</b><div id="pt" style="color:var(--mu);font-size:11px;margin-top:2px"></div><div style="margin-top:5px;display:flex;gap:5px"><button class="p" id="pb" onclick="nextPhase()">Start turn</button><button id="rb" onclick="rideNow()" style="display:none">Ride</button></div></div>
 <div id="bt">
 <button class="p" onclick="endTurn()">End turn</button>
+<button class="p" onclick="personaRide()">Persona ride</button>
 <button onclick="byId('opp').hidden=!byId('opp').hidden">Hide/show opp</button>
 <button class="p" onclick="draw()">Draw</button>
 <button onclick="standDraw()">Stand+Draw</button>
@@ -79,7 +80,7 @@ textarea{height:200px}
 <dialog id="mView"><h3 id="vt"></h3><input id="vf" placeholder="Search name or text" oninput="openView(VZ)" style="margin-bottom:6px;display:none"><div class="vw" id="vw"></div><div style="margin-top:8px"><button onclick="byId('mView').close()">Close</button></div></dialog>
 
 <input type="file" id="pf" accept="image/*" style="display:none" onchange="setPic(this)">
-<dialog id="mInfo"><h3 id="it"></h3><img id="iim" style="max-width:100%;max-height:50vh;border-radius:8px;display:none;margin-bottom:6px"><div id="ii" style="color:var(--mu);margin-bottom:6px"></div><div id="ib" style="white-space:pre-wrap;line-height:1.5"></div><div style="margin-top:10px"><button onclick="byId('mInfo').close()">Close</button></div></dialog>
+<dialog id="mInfo"><h3 id="it"></h3><img id="iim" style="max-width:100%;max-height:75vh;border-radius:8px;display:none;margin-bottom:6px"><div id="ii" style="color:var(--mu);margin-bottom:6px"></div><div id="ib" style="white-space:pre-wrap;line-height:1.5"></div><div style="margin-top:10px"><button onclick="byId('mInfo').close()">Close</button></div></dialog>
 <dialog id="mTok"><h3>Add token / marker</h3>
 <input id="tn" placeholder="Name (e.g. Force marker, Token)"><input id="ti" placeholder="Info (optional)" style="margin-top:6px"><textarea id="te" placeholder="Effect text (optional)" style="height:70px;margin-top:6px"></textarea>
 <select id="tz" style="width:100%;margin-top:6px;padding:8px"><option value="Gift">Gift markers</option><option value="RG1">Rear 1</option><option value="RG2">Rear 2</option><option value="RG3">Rear 3</option><option value="RG4">Rear 4</option><option value="RG5">Rear 5</option><option value="Hand">Hand</option><option value="Order">Order</option><option value="G">G zone</option></select>
@@ -148,6 +149,8 @@ function cardEl(c,z,i,mine,pub){const d=document.createElement('div');
 const hide=c.fd&&!mine;d.className='c'+(c.fd?' fd':'')+(c.r?' r':'')+(sel&&sel.z==z&&sel.i==i&&mine?' sel':'');
 d.textContent=hide?'?':c.n+(c.g&&!c.fd?'\n':'');
 if(!hide&&c.g){const s=document.createElement('div');s.style.opacity='.6';s.textContent=c.g;d.append(s)}
+if(mine&&c.nw)d.classList.add('nw');const bt=mine&&c.nw?'NEW':(c.cr||c.dr)?('C'+(1+(c.cr||0))+(c.dr?' D+'+c.dr:'')):'';
+if(bt&&!hide){const nb=document.createElement('i');nb.textContent=bt;nb.style.cssText='position:absolute;left:1px;top:1px;background:'+(c.nw?'#35d07f':'#ffb347')+';color:#000;font-size:7px;padding:0 2px;border-radius:3px;font-style:normal;z-index:1';d.append(nb)}
 const pic=hide?null:(c.img||PIC[c.n]);if(pic){d.classList.add('im');d.style.background='url("'+pic+'") center/cover';d.title=c.n}
 if(c.p){const b=document.createElement('b');b.textContent=(c.p>0?'+':'')+c.p/1000+'k';d.append(b)}
 if(mine)d.onclick=e=>{e.stopPropagation();pick(z,i)};else if(!hide)d.onclick=e=>{e.stopPropagation();showInfo(c)};return d}
@@ -172,7 +175,7 @@ const a=byId('act');a.innerHTML='';
 if(sel&&S[sel.z]&&S[sel.z][sel.i]){a.classList.add('on');const c=S[sel.z][sel.i];
 const B=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;a.append(b)};
 B(c.r?'Stand':'Rest',()=>{c.r=!c.r;sync()});B('Flip',()=>{c.fd=!c.fd;sync()});
-B('+5k',()=>{c.p=(c.p||0)+5000;sync()});B('-5k',()=>{c.p=(c.p||0)-5000;sync()});B('Clear pwr',()=>{c.p=0;sync()});
+B('+5k',()=>{c.p=(c.p||0)+5000;sync()});B('-5k',()=>{c.p=(c.p||0)-5000;sync()});B('Clear pwr',()=>{c.p=0;sync()});B('Crit +1',()=>{c.cr=(c.cr||0)+1;sync()});B('Drive +1',()=>{c.dr=(c.dr||0)+1;sync()});
 const z=sel.z,i=sel.i;B('To hand',()=>mv(z,i,'Hand'));B('To drop',()=>mv(z,i,'Drop'));
 B('Deck top',()=>mv(z,i,'Deck'));B('Deck bottom',()=>mv(z,i,'Deck',true));B('To soul',()=>mv(z,i,'Soul'));
 if(BOT&&['VG','RG1','RG2'].includes(sel.z))B('Attack bot',()=>atkBot(sel.z,sel.i));B('Set picture',()=>{picFor=c.n;byId('pf').click()});B('Info',()=>showInfo(c));B('Edit note',()=>{const t=prompt('Note / counters',c.g||'');if(t!==null){c.g=t;sync()}});B('Cancel',()=>{sel=null;render()})}else a.classList.remove('on')}
@@ -197,7 +200,7 @@ function chat(){const t=prompt('Message to opponent');if(t)say(t)}
 function openLog(){byId('vf').style.display='none';byId('vt').textContent='Log';const w=byId('vw');w.innerHTML='';w.style.display='block';logs.slice(-60).forEach(l=>{const d=document.createElement('div');d.textContent=l;d.style.padding='2px 0';w.append(d)});byId('mView').showModal();byId('mView').onclose=()=>{w.style.display=''}}
 function look(){const n=parseInt(prompt('Reveal how many cards from the top of your deck?','5'));if(!n)return;const k=Math.min(n,S.Deck.length);for(let i=0;i<k;i++){const c=S.Deck.pop();c.fd=false;S.Reveal.push(c)}say('Revealed top '+k+' cards');sync()}
 function addTok(){const n=byId('tn').value.trim();if(!n)return;S[byId('tz').value].push({id:++uid,n:n,g:byId('ti').value.trim(),e:byId('te').value.trim()});byId('mTok').close();sync()}
-const meta=n=>({gr:+((n.match(/G(\d)/i)||[])[1]||0),pw:+((n.match(/(?<![sS\d])(\d{4,5})/)||[])[1]||0),sh:+((n.match(/[sS](\d{4,5})/)||[])[1]||0)});
+const meta=n=>({gr:+((n.match(/G(\d)/i)||[])[1]||0),pw:+((n.match(/(?<![sS\d])(\d{4,5})/)||[])[1]||0),sh:+((n.match(/[sS](\d{4,5})/)||[])[1]||0),tr:((n.match(/\b(critical|draw|heal|front|over)\b/i)||[])[1]||'').toLowerCase(),dv:/twin/i.test(n)?2:/triple/i.test(n)?3:1});
 const DEFBOT=`R: 1 Bot Starter | G0 5000
 R: 1 Bot Soldier | G1 7000
 R: 1 Bot Knight | G2 9000
@@ -241,7 +244,7 @@ let pi=-1,turn=0,first=null;
 function endTurn(){if(!turn)return status('Tap Start turn first.');pi=-1;say('Turn '+turn+' ended.');try{if(BOT)botTurn()}catch(e){status('Bot error: '+e.message)}phUI()}
 function layout(){const d=byId('bar').offsetHeight,a=byId('act');document.documentElement.style.setProperty('--dh',d+'px');document.body.style.paddingBottom=(d+(a.classList.contains('on')?a.offsetHeight:0)+24)+'px'}
 setInterval(layout,300);
-function phUI(){const f1=turn==1&&first;const H=['Your cards stand.',f1?'First player does not draw on turn 1.':'Draw one card.','Optional: tap Ride. You discard 1 card of the next grade or higher from hand; your old Vanguard goes to Soul.','Call units: tap a hand card, then a rear-guard circle. Play Order cards and use abilities.',f1?'First player cannot attack on turn 1. Move on.':'Attack: tap a front unit, then Rest. After a Vanguard attack tap Drive. If you are hit, tap Damage chk.','Turn over. Tap End turn.'];
+function phUI(){const f1=turn==1&&first;const H=['Your cards stand.',f1?'First player does not draw on turn 1.':'Draw one card.','Optional: tap Ride and discard any card (normally grade equal or higher). Persona ride is available at any time.','Call units: tap a hand card, then a rear-guard circle. Play Order cards and use abilities.',f1?'First player cannot attack on turn 1. Move on.':'Attack: tap a front unit, then Rest. After a Vanguard attack tap Drive. If you are hit, tap Damage chk.','Turn over. Tap End turn.'];
 byId('pn').textContent=pi<0?(turn?'Opponent\'s turn':'Not started'):'Turn '+turn+' · '+PH[pi]+' phase';
 byId('pt').textContent=pi<0?'Tap Start turn when it is your turn.':H[pi];
 byId('pb').textContent=pi<0?'Start turn':pi==5?'End turn':'Next: '+PH[pi+1];byId('rb').style.display=pi==2?'':'none'}
@@ -274,5 +277,37 @@ B('Counter blast',()=>{const c=[...S.Damage].reverse().find(x=>!x.fd);if(!c)retu
 B('Counter charge',()=>{const c=[...S.Damage].reverse().find(x=>x.fd);if(!c)return status('No face-down damage to counter charge.');c.fd=false;say('Counter charge 1');sync()});
 B('Soul blast',()=>{if(!S.Soul.length)return status('Soul is empty.');S.Drop.push(S.Soul.pop());say('Soul blast 1');sync()});
 B('Soul charge',()=>{if(!S.Deck.length)return;S.Soul.push(S.Deck.pop());say('Soul charge 1');sync()});return d}
+function pick(z,i){const same=sel&&sel.z==z&&sel.i==i;byId('mView').close();const c=S[z][i];if(same){if(c)showInfo(c);return}sel={z,i};if(c)c.nw=false;render()}
+function draw(){if(S.Deck.length){const c=S.Deck.pop();c.nw=true;S.Hand.push(c);sync()}}
+function endTurn(){if(!turn)return status('Tap Start turn first.');FIELD.forEach(z=>S[z].forEach(c=>{c.p=0;c.cr=0;c.dr=0}));Object.values(S).forEach(a=>a.forEach(c=>c.nw=false));pi=-1;say('Turn '+turn+' ended.');try{if(BOT)botTurn()}catch(e){status('Bot error: '+e.message)}phUI();render()}
+function front(v){['RG1','RG2','VG'].forEach(z=>S[z].forEach(c=>c.p=(c.p||0)+v))}
+function trig(c,w){const t=c.tr;if(!t)return{p:0,cr:0};const D=w=='me'?S:BOT,O=w=='me'?BOT:S;
+if(t=='draw'&&D.Deck.length){const d=D.Deck.pop();d.nw=w=='me';D.Hand.push(d)}
+if(t=='heal'&&D.Damage.length&&D.Damage.length>=O.Damage.length)D.Drop.push(D.Damage.pop());
+return{p:10000,cr:t=='critical'?1:0}}
+function personaRide(){const l=S.Ride.filter(c=>!/crest/i.test(c.g||''));const w=byId('vw');w.innerHTML='';byId('vf').style.display='none';byId('vt').textContent='Persona ride: choose a Ride deck card';
+if(!l.length)w.textContent='No cards in your Ride deck.';
+l.forEach(c=>{const e=cardEl(c,'Ride',S.Ride.indexOf(c),true);e.onclick=()=>{if(S.VG.length)S.Soul.push(S.VG.pop());S.VG.push(S.Ride.splice(S.Ride.indexOf(c),1)[0]);front(10000);byId('mView').close();say('Persona ride: '+c.n+'. Front row +10000');sync()};w.append(e)});byId('mView').showModal()}
+function rideNow(){const v=S.VG[0],g=v?v.gr||0:-1;const nx=S.Ride.filter(c=>(c.gr||0)>g&&!/crest/i.test(c.g||'')).sort((a,b)=>a.gr-b.gr)[0];
+if(!nx)return status('No higher-grade card in your Ride deck.');const w=byId('vw');w.innerHTML='';byId('vf').style.display='none';
+byId('vt').textContent='Ride '+nx.n+': discard any card from hand';if(!S.Hand.length)w.textContent='Your hand is empty.';
+S.Hand.map((c,i)=>[c,i]).forEach(([c,i])=>{const e=cardEl(c,'Hand',i,true);e.onclick=()=>{S.Drop.push(S.Hand.splice(i,1)[0]);if(S.VG.length)S.Soul.push(S.VG.pop());S.VG.push(S.Ride.splice(S.Ride.indexOf(nx),1)[0]);byId('mView').close();say('Rode '+nx.n);sync()};w.append(e)});byId('mView').showModal()}
+function atkBot(z,i){const B=BOT,c=S[z][i];if(!c||c.r)return status('Unit is resting or missing.');
+let p=vgP(c);const bz={VG:'RG4',RG1:'RG3',RG2:'RG5'}[z],bo=S[bz][0];if(bo&&!bo.r){p+=vgP(bo);bo.r=true}c.r=true;sel=null;
+const t=B.VG[0],bp=t?t.pw||0:0,n=(z=='VG'?(c.dv||1):0)+(c.dr||0);let cr=1+(c.cr||0),sh=0,gc=0,m='Attack '+p+' vs '+bp+'. ';
+B.Hand.sort((a,b)=>(b.sh||5000)-(a.sh||5000));
+while(bp+sh<=p+n*10000&&B.Hand.length&&gc<3){const x=B.Hand.shift();sh+=x.sh||5000;B.Guard.push(x);gc++}
+m+=gc?'1) Bot guards with '+gc+' card(s) (+'+sh+'). ':'1) No guard. ';
+for(let k=0;k<n&&S.Deck.length;k++){const d=S.Deck.pop();d.nw=true;S.Trig.push(d);const o=trig(d,'me');p+=o.p;cr+=o.cr;
+if(d.tr=='front')['RG1','RG2','VG'].filter(q=>q!=z).forEach(q=>S[q].forEach(u=>u.p=(u.p||0)+10000));m+='2) Drive: '+d.n+(d.tr?' ('+d.tr+')':'')+'. '}
+if(p>=bp+sh){m+='3) Hit ('+p+' vs '+(bp+sh)+'), '+cr+' damage. ';for(let k=0;k<cr&&B.Deck.length;k++){const d=B.Deck.pop();B.Damage.push(d);if(d.tr=='draw'&&B.Deck.length)B.Hand.push(B.Deck.pop())}
+if(B.Damage.length>=6)m+='Bot has 6 damage: you win!'}else m+='3) Blocked ('+p+' vs '+(bp+sh)+'). ';
+B.Guard.splice(0).forEach(x=>B.Drop.push(x));S.Trig.splice(0).forEach(x=>{x.nw=true;S.Hand.push(x)});say(m);sync()}
+function botRes(){if(!cur)return;const B=BOT,sh=S.Guard.reduce((a,c)=>a+(c.sh||5000),0);let p=cur.p,cr=1,m='Bot attacks with '+p+'. 1) Guard +'+sh+'. ';
+if(cur.z=='VG'&&B.Deck.length){const d=B.Deck.pop();B.Trig.push(d);const o=trig(d,'bot');p+=o.p;cr+=o.cr;m+='2) Bot drive: '+d.n+(d.tr?' ('+d.tr+')':'')+'. '}
+const need=vgP(S.VG[0])+sh;
+if(p>=need){m+='3) Hit ('+p+' vs '+need+'). ';for(let k=0;k<cr&&S.Deck.length;k++){const d=S.Deck.pop();d.nw=true;S.Damage.push(d);const o=trig(d,'me');m+='Damage check: '+d.n+(d.tr?' ('+d.tr+', Vanguard +'+o.p+')':'')+'. ';if(o.p&&S.VG[0])S.VG[0].p=(S.VG[0].p||0)+o.p}
+if(S.Damage.length>=6)m+='You have 6 damage: you lose.'}else m+='3) Blocked ('+p+' vs '+need+'). ';
+S.Guard.splice(0).forEach(c=>{c.r=false;c.p=0;S.Drop.push(c)});say(m);sync();nextAtk()}
 byId('dl').value=ld();phUI();render();layout();
 </script></body></html>
